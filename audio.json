@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "note": "Achird recordings per term. Set enabled:true once audio/words.mp3 and audio/examples.mp3 exist. w/e map a term slug to [startSeconds, durationSeconds].",
+  "files": {"w": "audio/words.mp3", "e": "audio/examples.mp3"},
+  "cues": {"basmala": "audio/cues/basmala.mp3", "salat": "audio/cues/salat.mp3", "hamd": "audio/cues/hamd.mp3"},
+  "w": {},
+  "e": {}
+}
