@@ -274,7 +274,7 @@
       el('div', { class: 'cta', style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px' }, [
         el('a', { class: 'btn', href: '#/cards/' + slug, text: '▶ ابدأ البطاقات' }),
         el('a', { class: 'btn gold', href: '#/exam/' + slug, text: '✎ امتحان المسار' }),
-        el('a', { class: 'btn ghost', href: 'books/book-' + slug + '.pdf', target: '_blank', rel: 'noopener', text: '📄 كتاب المجموعة (PDF)' })
+        el('a', { class: 'btn ghost', href: 'pdf/' + slug + '%20(3).pdf', target: '_blank', rel: 'noopener', text: '📄 كتاب المجموعة (PDF)' })
       ])
     ]));
     if (story) {
@@ -654,8 +654,8 @@
           el('h4', { text: tp.ar }),
           el('p', { class: 'count', text: termsOf(tp.slug).length + ' مصطلح' }),
           el('div', { class: 'cta', style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [
-            el('a', { class: 'btn small', href: 'books/book-' + tp.slug + '.pdf', target: '_blank', rel: 'noopener', text: '📄 معاينة' }),
-            el('a', { class: 'btn small ghost', href: 'books/book-' + tp.slug + '.pdf', download: '', text: '⬇ تحميل' })
+            el('a', { class: 'btn small', href: 'pdf/' + tp.slug + '%20(3).pdf', target: '_blank', rel: 'noopener', text: '📄 معاينة' }),
+            el('a', { class: 'btn small ghost', href: 'pdf/' + tp.slug + '%20(3).pdf', download: '', text: '⬇ تحميل' })
           ])
         ]);
       }))
