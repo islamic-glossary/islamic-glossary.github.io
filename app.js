@@ -54,7 +54,7 @@
     return 'https://dictionary.cambridge.org/search/english/direct/?q=' + encodeURIComponent(s);
   }
   function youglish(w) { return 'https://youglish.com/pronounce/' + encodeURIComponent(String(w || '').trim()) + '/english/us'; }
-  function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
+  function pct(a, b) { return b ? Math.round((a / b) * 1000) / 10 : 0; }
   function learnedCount(s) { return termsOf(s).filter(function (t) { return state.learned[key(t)]; }).length; }
   function addPoints(n) { state.points = (state.points || 0) + n; write(K.points, state.points); }
 
@@ -177,13 +177,22 @@
   window.addEventListener('resize', centerActiveTab);
   window.addEventListener('load', function () { centerActiveTab(); setTimeout(centerActiveTab, 250); });
 
+  /* ---------- topic covers ---------- */
+  var TOPIC_IMG = {
+    'aqeedah-creed': 'aqeedah', 'fiqh-and-worship': 'fiqh', 'hajj-rites': 'hero',
+    'prophetic-biography': 'seerah', 'quranic-sciences': 'quran', 'hadith-sciences': 'hadith',
+    'character-and-manners': 'akhlaq', 'family-and-transactions': 'muamalat',
+    'contemporary-fiqh': 'fiqh', 'teacher-vocabulary': 'dawah'
+  };
+  function topicImg(slug) { return 'img/' + (TOPIC_IMG[slug] || 'hero') + '.webp'; }
+
   /* ---------- home ---------- */
   function trackCard(topic, i) {
     var n = termsOf(topic.slug).length;
     var done = learnedCount(topic.slug);
     return el('a', { class: 'track', href: '#/track/' + topic.slug }, [
       el('div', { class: 'cover' }, [
-        el('img', { src: 'img/' + topic.slug + '.webp', alt: topic.ar, loading: 'lazy' }),
+        el('img', { src: topicImg(topic.slug), alt: topic.ar, loading: 'lazy' }),
         el('span', { class: 'num', text: 'مسار ' + (i + 1) })
       ]),
       el('div', { class: 'body' }, [
@@ -243,7 +252,7 @@
     var topic = topicBySlug(t.t) || {};
     var k = key(t), isLearned = !!state.learned[k], isSaved = !!state.saved[k];
     var head = el('div', { class: 'term-top' }, [
-      el('div', {}, [el('div', { class: 'w', text: t.en }), el('div', { class: 'ar', text: t.ar })]),
+      el('div', {}, [el('div', { class: 'w', dir: 'ltr', text: t.en }), el('div', { class: 'ar', text: t.ar })]),
       el('span', { class: 'chip', text: topic.ar || '' })
     ]);
     var altList = el('ul', { class: 'alts' });
@@ -285,7 +294,7 @@
       note ? el('p', { class: 'note', text: note }) : null,
       syllableNode(t.syll),
       el('div', { class: 'ipa', text: t.ipa }),
-      el('p', { class: 'ex', text: fixText(t.ex) }),
+      el('p', { class: 'ex', dir: 'ltr', text: fixText(t.ex) }),
       el('p', { class: 'note' }, noteNode(t.note)),
       footer
     ]);
@@ -390,6 +399,7 @@
     var others = shuffle(pool.filter(function (x) { return x !== term; })).slice(0, 3);
     if (others.length < 3) return null;
     if (kind === 'meaning') {
+      if (!String(term.en || '').trim() || others.some(function (x) { return !String(x.en || '').trim(); })) return null;
       return {
         kind: kind,
         q_en: 'What is the English term for «' + term.ar + '»?',
@@ -401,6 +411,7 @@
       };
     }
     if (kind === 'reverse') {
+      if (!String(term.ar || '').trim() || others.some(function (x) { return !String(x.ar || '').trim(); })) return null;
       return {
         kind: kind,
         q_en: 'Which Arabic term matches «' + term.en + '»?',
@@ -425,11 +436,14 @@
       };
     }
     if (kind === 'ipa') {
+      if (!String(term.ipa || '').trim()) return null;
+      var ipaPool = [term].concat(others).filter(function (x) { return String(x.ipa || '').trim(); });
+      if (ipaPool.length < 3) return null;
       return {
         kind: kind,
         q_en: 'Which IPA transcription is correct for «' + term.en + '»?',
         q_ar: 'أي كتابة صوتية (IPA) صحيحة لكلمة «' + term.en + '»؟',
-        options: shuffle([term].concat(others).map(function (x) { return { text: x.ipa, ar: '', correct: x === term }; })),
+        options: shuffle(ipaPool.map(function (x) { return { text: x.ipa, ar: '', correct: x === term }; })),
         explain: term.en + ' = ' + term.ipa + ' — ' + term.note
       };
     }
@@ -458,7 +472,7 @@
     return out;
   }
   function optionNode(opt, onPick) {
-    var b = el('button', { class: 'opt', type: 'button' }, [document.createTextNode(opt.text)]);
+    var b = el('button', { class: 'opt', type: 'button' }, [el('span', { class: 'otxt', dir: 'auto', text: opt.text })]);
     if (opt.ar) b.appendChild(el('span', { class: 'oar', text: opt.ar }));
     b.addEventListener('click', function () { onPick(b, opt); });
     return b;
@@ -518,7 +532,7 @@
         stage.appendChild(plateNode(t, topic));
         stage.appendChild(syllableNode(t.syll));
         stage.appendChild(el('div', { class: 'ipa', text: t.ipa }));
-        stage.appendChild(el('p', { class: 'ex', text: fixText(t.ex) }));
+        stage.appendChild(el('p', { class: 'ex', dir: 'ltr', text: fixText(t.ex) }));
         stage.appendChild(el('p', { class: 'note', text: t.note }));
         var alt = altsOf(t);
         if (alt.length) stage.appendChild(el('p', { class: 'alts', text: 'بدائل: ' + alt.join(' · ') }));
@@ -594,7 +608,7 @@
     var resultBox = el('div', { class: 'story', style: 'display:none' });
     qs.forEach(function (q, qi) {
       var qEl = el('div', { class: 'qbox', style: 'margin-bottom:14px' }, [
-        el('h4', { text: (qi + 1) + '. ' + q.q_en }),
+        el('h4', {}, [el('span', { class: 'qn', text: (qi + 1) + '.' }), el('span', { dir: 'ltr', text: q.q_en })]),
         el('p', { class: 'arq', text: q.q_ar })
       ]);
       var opts = el('div', { class: 'opts' });
@@ -806,7 +820,7 @@
 
   /* ---------- rules ---------- */
   function viewRules() {
-    var groups = { tajweed: 'التجويد', arabic: 'اللغة العربية', fiqh: 'الفقه' };
+    var groups = { tajweed: 'التجويد', grammar: 'النحو والإعراب', maxim: 'قواعد فقهية', arabic: 'اللغة العربية', fiqh: 'الفقه' };
     main.appendChild(el('section', { class: 'block' }, [
       el('div', { class: 'sec-head' }, [el('h2', { text: 'القواعد' }), el('p', { text: (G.rules || []).length + ' قاعدة، مربوطة بدروس المسارات.' })])
     ]));
@@ -858,7 +872,7 @@
         el('p', { text: 'عدد المصطلحات: ' + G.terms.length + ' — المسارات: ' + G.topics.length + ' — الجمل المتدرجة: ' + G.terms.reduce(function (a, t) { return a + (t.sents || []).length; }, 0) }),
         el('h3', { style: 'margin-top:18px', text: 'الفضل والحقوق' }),
         el('p', { text: S.credit || '' }),
-        el('p', {}, [el('a', { href: S.credit_url || '#', target: '_blank', rel: 'noopener noreferrer', text: S.credit_url || '' })]),
+        el('p', {}, [el('a', { href: S.credit_url || '#', target: '_blank', rel: 'noopener noreferrer', text: 'قاموس د. رشا للمصطلحات الإسلامية ↗' })]),
         el('p', { class: 'note', text: S.takedown || '' })
       ])
     ]));
