@@ -177,6 +177,10 @@ footer.site{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--ink
   nav.tabs a{white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.alts li{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.alts li a[title]{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(20,50,79,.07);color:#7a6a55;text-decoration:none;border:0;white-space:nowrap;font-family:Nunito,sans-serif}
+.alts li a[title]:hover{background:rgba(20,50,79,.16);color:#14324f}
+.pill{cursor:pointer}
 </style>
 </head>
 <body>
@@ -193,9 +197,6 @@ footer.site{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--ink
       <a href="#/glossary">القاموس</a>
       <a href="#/progress">تقدّمي</a>
       <a href="#/files">الملفات</a>
-      <a href="#/rules">القواعد</a>
-      <a href="#/classroom">لغة الفصل</a>
-      <a href="#/about">عن القاموس</a>
     </nav>
     <div class="fsbox" role="group" aria-label="حجم الخط">
       <button type="button" id="fsMinus" aria-label="تصغير الخط">أ−</button>
@@ -208,11 +209,10 @@ footer.site{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--ink
 <footer class="site">
   <div class="wrap">
     <p style="margin:0">قاموس المصطلحات الإسلامية — إعداد وتقديم: عمر منصور</p>
-    <p style="margin:6px 0 0">المحتوى الأساسي مبني على <a href="https://drrasha-glossary.github.io/glossary/" target="_blank" rel="noopener noreferrer">قاموس د. رشا للمصطلحات الإسلامية</a>، إعداد وتقديم د. رشا محمد.</p>
     <p style="margin:4px 0 0">النطق المكتوب أمريكي (IPA)، وكل مصطلح له بدائل ترجمة معتمدة عند أهل العلم والمترجمين.</p>
   </div>
 </footer>
-<script src="data2.js"></script>
-<script src="app2.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
