@@ -40,7 +40,7 @@
   function fixText(s){return String(s==null?'':s).replace(/\uFDFA/g,'(peace be upon him)');}
   function noteNode(s){var txt=fixText(s),out=[],re=/[A-Za-z][A-Za-z'\u2019\- ]*/g,last=0,m;
     while((m=re.exec(txt))){if(m.index>last)out.push(document.createTextNode(txt.slice(last,m.index)));
-      var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.style.display='inline-block';sp.style.direction='ltr';sp.textContent=m[0].trim();out.push(sp);out.push(document.createTextNode(' '));last=m.index+m[0].length;}
+      var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.style.direction='ltr';sp.style.fontFamily='"Charis SIL","Doulos SIL","Segoe UI",system-ui,sans-serif';sp.textContent=m[0].trim();out.push(sp);out.push(document.createTextNode(' '));last=m.index+m[0].length;}
     if(last<txt.length)out.push(document.createTextNode(txt.slice(last)));return out;}
   function slugify(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, '-'); }
   function key(t) { return t.t + '/' + slugify(t.en); }
