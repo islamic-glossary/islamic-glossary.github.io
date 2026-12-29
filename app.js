@@ -252,7 +252,7 @@
       note ? el('p', { class: 'note', text: note }) : null,
       syllableNode(t.syll),
       el('div', { class: 'ipa', text: t.ipa }),
-      el('p', { class: 'ex', text: t.ex }),
+      el('p', { class: 'ex', text: fixText(t.ex) }),
       el('p', { class: 'note' }, noteNode(t.note)),
       footer
     ]);
@@ -485,7 +485,7 @@
         stage.appendChild(plateNode(t, topic));
         stage.appendChild(syllableNode(t.syll));
         stage.appendChild(el('div', { class: 'ipa', text: t.ipa }));
-        stage.appendChild(el('p', { class: 'ex', text: t.ex }));
+        stage.appendChild(el('p', { class: 'ex', text: fixText(t.ex) }));
         stage.appendChild(el('p', { class: 'note', text: t.note }));
         var alt = altsOf(t);
         if (alt.length) stage.appendChild(el('p', { class: 'alts', text: 'بدائل: ' + alt.join(' · ') }));
