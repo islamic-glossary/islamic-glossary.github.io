@@ -226,8 +226,8 @@
     });
     var note = (G.altNote || {})[slugify(t.en)];
     var footer = el('footer', {}, [
-      (t.ipa_display === false ? document.createTextNode('') : el('a', { href: cambridge(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'Cambridge ↗' })),
-      el('a', { href: youglish(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'YouGlish ↗' })
+      (t.cam ? el('a', { href: t.cam, target: '_blank', rel: 'noopener noreferrer', text: 'Cambridge ↗' }) : null),
+      el('a', { href: t.yg || youglish(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'YouGlish ↗' })
     ]);
     if (AUDIO.enabled && clipFor('w', t)) {
       footer.appendChild(el('button', { class: 'btn small ghost', type: 'button', onclick: function () { play('w', t); }, text: '▶ الكلمة' }));
@@ -707,8 +707,8 @@
       var ul = el('ul', { class: 'alts' });
       alts.forEach(function (a) {
         ul.appendChild(el('li', {}, [
-          el('a', { href: cambridge(a), target: '_blank', rel: 'noopener noreferrer', text: a }),
-          el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: 'نطق', title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' })
+          el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: a, title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' }),
+          el('span', { class: 'tag2', text: 'YouGlish' })
         ]));
       });
       pron.appendChild(ul);
