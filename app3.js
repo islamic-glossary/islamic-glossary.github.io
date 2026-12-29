@@ -221,7 +221,7 @@
     altsOf(t).forEach(function (a) {
       altList.appendChild(el('li', {}, [
         el('a', { href: cambridge(a), target: '_blank', rel: 'noopener noreferrer', text: a }),
-        el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: 'نطق', title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' })
+        el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: 'YouGlish', title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' })
       ]));
     });
     var note = (G.altNote || {})[slugify(t.en)];
