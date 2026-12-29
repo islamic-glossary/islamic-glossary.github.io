@@ -145,8 +145,26 @@
     Array.prototype.forEach.call(document.querySelectorAll('#tabs a'), function (a) {
       if (a.getAttribute('href') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    centerActiveTab();
+  }
+  /* keep the current tab fully visible inside the mobile scroll strip */
+  function centerActiveTab() {
+    var nav = document.getElementById('tabs');
+    if (!nav) return;
+    var a = nav.querySelector('a[aria-current="page"]');
+    if (!a) return;
+    if (nav.scrollWidth <= nav.clientWidth + 1) { nav.scrollLeft = 0; return; }
+    var nr = nav.getBoundingClientRect(), ar = a.getBoundingClientRect();
+    var delta = (ar.left + ar.width / 2) - (nr.left + nr.width / 2);
+    if (Math.abs(delta) > 1) {
+      nav.scrollLeft += delta;
+      var nr2 = nav.getBoundingClientRect(), ar2 = a.getBoundingClientRect();
+      if (ar2.left < nr2.left - 1 || ar2.right > nr2.right + 1) nav.scrollLeft -= 2 * delta;
+    }
   }
   window.addEventListener('hashchange', go);
+  window.addEventListener('resize', centerActiveTab);
+  window.addEventListener('load', function () { centerActiveTab(); setTimeout(centerActiveTab, 250); });
 
   /* ---------- home ---------- */
   function trackCard(topic, i) {
