@@ -150,6 +150,13 @@
       if (a.getAttribute('href') === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     centerActiveTab();
+    var ti = document.querySelector('.top-in');
+    if (ti && ti.classList.contains('navopen')) {
+      ti.classList.remove('navopen');
+      var nb = document.getElementById('navToggle');
+      if (nb) { nb.setAttribute('aria-expanded', 'false'); nb.textContent = '\u2630'; }
+      setTopH();
+    }
   }
   /* keep the current tab fully visible inside the mobile scroll strip */
   function centerActiveTab() {
@@ -292,7 +299,7 @@
     if (!topic) { main.appendChild(el('p', { class: 'empty', text: 'المسار غير موجود.' })); return; }
     var terms = termsOf(slug);
     var units = [1, 2].map(function (u) { return terms.filter(function (t) { return (t.u || 1) === u; }); }).filter(function (a) { return a.length; });
-    var story = G.stories[slug];
+    var story = (G.stories || {})[slug];
     var done = learnedCount(slug);
     main.appendChild(el('section', { class: 'block' }, [
       el('div', { class: 'sec-head' }, [
@@ -885,6 +892,26 @@
       if (S.takedown) foot.appendChild(el('p', { style: 'margin:4px 0 0;font-size:.8rem', text: S.takedown }));
     }
   })();
+
+  /* ---------- header height + mobile nav toggle ---------- */
+  function setTopH() {
+    var top = document.querySelector('.top');
+    if (top) document.documentElement.style.setProperty('--topH', Math.round(top.getBoundingClientRect().height) + 'px');
+  }
+  (function wireNav() {
+    var btn = document.getElementById('navToggle');
+    var topIn = document.querySelector('.top-in');
+    setTopH();
+    if (!btn || !topIn) return;
+    btn.addEventListener('click', function () {
+      var open = topIn.classList.toggle('navopen');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? '\u2715' : '\u2630';
+      setTopH();
+    });
+  })();
+  window.addEventListener('resize', setTopH);
+  window.addEventListener('load', setTopH);
 
   /* ---------- boot ---------- */
   var fs = read(K.font, 1);
