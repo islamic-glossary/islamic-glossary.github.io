@@ -100,7 +100,11 @@
   function clipFor(kind, t) {
     if (!AUDIO.enabled) return null;
     var seg = (kind === 'w' ? AUDIO.w : AUDIO.e)[slugify(t.en)];
-    return seg ? { file: AUDIO.files[kind], start: seg[0], dur: seg[1] } : null;
+    if (!seg) return null;
+    var f = AUDIO.files[kind];
+    if (f && typeof f === 'object') f = f[slugify(t.en)];
+    if (!f) return null;
+    return { file: f, start: seg[0], dur: seg[1] };
   }
   function play(kind, t) {
     var clip = clipFor(kind, t);
