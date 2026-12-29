@@ -37,6 +37,11 @@
     });
     return n;
   }
+  function fixText(s){return String(s==null?'':s).replace(/\uFDFA/g,'(peace be upon him)');}
+  function noteNode(s){var txt=fixText(s),out=[],re=/[A-Za-z][A-Za-z'\u2019\- ]*/g,last=0,m;
+    while((m=re.exec(txt))){if(m.index>last)out.push(document.createTextNode(txt.slice(last,m.index)));
+      var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.style.display='inline-block';sp.style.direction='ltr';sp.textContent=m[0].trim();out.push(sp);out.push(document.createTextNode(' '));last=m.index+m[0].length;}
+    if(last<txt.length)out.push(document.createTextNode(txt.slice(last)));return out;}
   function slugify(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, '-'); }
   function key(t) { return t.t + '/' + slugify(t.en); }
   function termUrl(slug) { return '#/term/' + slugify(slug); }
@@ -213,7 +218,7 @@
     altsOf(t).forEach(function (a) {
       altList.appendChild(el('li', {}, [
         el('a', { href: cambridge(a), target: '_blank', rel: 'noopener noreferrer', text: a }),
-        el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: '▸', title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' })
+        el('a', { href: youglish(a), target: '_blank', rel: 'noopener noreferrer', text: 'نطق', title: 'اسمع ناس حقيقيين بينطقوا الصيغة دي' })
       ]));
     });
     var note = G.altNote[slugify(t.en)];
@@ -248,7 +253,7 @@
       syllableNode(t.syll),
       el('div', { class: 'ipa', text: t.ipa }),
       el('p', { class: 'ex', text: t.ex }),
-      el('p', { class: 'note', text: t.note }),
+      el('p', { class: 'note' }, noteNode(t.note)),
       footer
     ]);
     if (opts.highlight) card.style.boxShadow = '0 0 0 3px var(--brass)';
