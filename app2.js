@@ -226,7 +226,7 @@
     });
     var note = (G.altNote || {})[slugify(t.en)];
     var footer = el('footer', {}, [
-      el('a', { href: cambridge(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'Cambridge ↗' }),
+      (t.ipa_display === false ? document.createTextNode('') : el('a', { href: cambridge(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'Cambridge ↗' })),
       el('a', { href: youglish(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'YouGlish ↗' })
     ]);
     if (AUDIO.enabled && clipFor('w', t)) {
@@ -695,12 +695,12 @@
       el('a', { class: 'btn ghost small', href: '#/track/' + t.t, text: 'رجوع للمسار: ' + (topic.ar || '') })
     ]));
     var pron = el('div', { class: 'story', style: 'margin-bottom:14px' });
-    if (t.syll || t.ipa) {
+    if (t.syll || (t.ipa && t.ipa_display !== false)) {
       pron.appendChild(syllableNode(t.syll));
-      if (t.ipa) pron.appendChild(el('div', { class: 'ipa', text: t.ipa }));
+      if (t.ipa && t.ipa_display !== false) pron.appendChild(el('div', { class: 'ipa', text: t.ipa }));
       if (t.note) pron.appendChild(el('p', { class: 'note' }, noteNode(t.note)));
     } else {
-      pron.appendChild(el('p', { class: 'count', text: 'النطق (IPA + مكان الضغط + الملاحظة المصرية) بيتضاف لهذا المصطلح في دفعة النطق الجاية.' }));
+      /* no pronunciation data yet: show nothing rather than a placeholder */
     }
     var alts = altsOf(t);
     if (alts.length) {
