@@ -190,8 +190,11 @@ html{scroll-padding-top:calc(var(--topH,58px) + 10px)}
   .brand .mark{width:32px;height:32px;flex:0 0 32px}
   .fsbox button{width:34px;height:34px}
   .wrap{width:calc(100% - 22px)}
+  .alts li{flex-direction:column;align-items:flex-start;gap:4px}
+  .navbtns{position:static}
+  .opt{width:100%}
 }
-@media(max-width:480px){
+@media(max-width:399px){
   .top-in{flex-wrap:wrap;gap:8px}
   .brand{flex:1 1 auto}
   .navtoggle{display:inline-flex;margin-inline-start:auto;order:2}
@@ -201,6 +204,17 @@ html{scroll-padding-top:calc(var(--topH,58px) + 10px)}
   .top-in.navopen nav.tabs{display:flex}
   nav.tabs a{flex:0 1 auto;padding:8px 12px;font-size:.95rem;min-height:38px;border-color:var(--line)}
 }
+/* bidi isolation: English text inside RTL pages keeps its punctuation in place */
+.ex,.term .w,.alts li,.track .en,.qbox h4,.bigcard h3,.opt .otxt{unicode-bidi:isolate}
+.qbox h4{display:flex;gap:6px;align-items:baseline;direction:ltr;text-align:left}
+.qbox h4 .qn{font-family:Nunito,sans-serif;font-weight:800;color:var(--navy)}
+.opt .otxt{display:block;direction:inherit;text-align:inherit}
+/* topic chip must never clip */
+.term-top{flex-wrap:wrap}
+.term .chip{flex:0 0 auto;max-width:100%}
+/* track cover: badge stays inside the card */
+.track .cover{overflow:hidden}
+.track .cover .num{z-index:2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .alts li{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
 .alts li a[title]{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(20,50,79,.07);color:#7a6a55;text-decoration:none;border:0;white-space:nowrap;font-family:Nunito,sans-serif}
