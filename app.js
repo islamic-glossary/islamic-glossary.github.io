@@ -101,7 +101,10 @@
   }
   function clipFor(kind, t) {
     if (!AUDIO.enabled) return null;
-    var seg = (kind === 'w' ? AUDIO.w : AUDIO.e)[slugify(t.en)];
+    var AUDIO_ALIAS = { 'the-all-powerful': 'almighty' };
+    var akey = slugify(t.en);
+    var seg = (kind === 'w' ? AUDIO.w : AUDIO.e)[akey];
+    if (!seg && AUDIO_ALIAS[akey]) seg = (kind === 'w' ? AUDIO.w : AUDIO.e)[AUDIO_ALIAS[akey]];
     if (!seg) return null;
     var f = AUDIO.files[kind];
     if (f && typeof f === 'object') f = f[slugify(t.en)];
@@ -127,6 +130,9 @@
     if (AUDIO.enabled && clipFor('w', t)) {
       row.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-label': 'اسمع الكلمة', onclick: function () { play('w', t, 1); }, text: '▶ اسمع' }));
       row.appendChild(el('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'اسمع الكلمة ببطء', onclick: function () { play('w', t, 0.7); }, text: '▶ بطيء' }));
+    }
+    if (AUDIO.enabled && clipFor('e', t)) {
+      row.appendChild(el('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'اسمع المثال', onclick: function () { play('e', t, 1); }, text: '▶ المثال' }));
     }
     if (extra) extra.forEach(function (n) { if (n) row.appendChild(n); });
     return row;
@@ -446,16 +452,81 @@
         explain: 'الضغط على «' + (stressed ? stressed.text : term.syll) + '»: ' + term.syll + ' — ' + term.note
       };
     }
-    if (kind === 'ipa') {
-      if (!String(term.ipa || '').trim()) return null;
-      var ipaPool = [term].concat(others).filter(function (x) { return String(x.ipa || '').trim(); });
-      if (ipaPool.length < 3) return null;
+    if (kind === 'blank') {
+      var word = String(term.en || '').trim();
+      if (!word) return null;
+      var esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      var reB = new RegExp('\\b' + esc + '\\b', 'i');
+      var withWord = (term.sents || []).filter(function (x) { return String(x.x || '').trim() && reB.test(x.x); });
+      if (!withWord.length) return null;
+      var sent = withWord[0].x;
+      var masked = sent.replace(reB, '____');
+      var blankOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: '', correct: x === term }; }));
+      if (blankOpts.length < 3) return null;
       return {
         kind: kind,
-        q_en: 'Which IPA transcription is correct for «' + term.en + '»?',
-        q_ar: 'أي كتابة صوتية (IPA) صحيحة لكلمة «' + term.en + '»؟',
-        options: shuffle(ipaPool.map(function (x) { return { text: x.ipa, ar: '', correct: x === term }; })),
-        explain: term.en + ' = ' + term.ipa + ' — ' + term.note
+        q_en: 'Complete the sentence: ' + masked,
+        q_ar: 'أكمل الجملة بالكلمة الصح: ' + masked,
+        options: shuffle(blankOpts),
+        explain: 'الجملة الأصلية: ' + sent + ' — يعني: ' + ((term.sents[0] || {}).a || term.ar)
+      };
+    }
+    if (kind === 'distinguish') {
+      if (!String(term.meaning || '').trim()) return null;
+      var near = shuffle(pool.filter(function (x) { return x !== term && String(x.meaning || '').trim(); })).slice(0, 3);
+      if (near.length < 3) return null;
+      var distOpts = uniqOpts([term].concat(near).map(function (x) { return { text: x.meaning, ar: x.en, correct: x === term }; }));
+      if (distOpts.length < 3) return null;
+      return {
+        kind: kind,
+        q_en: 'Which description fits «' + term.en + '» and not «' + near[0].en + '»?',
+        q_ar: 'إيه الفرق بين «' + term.ar + '» و«' + near[0].ar + '»؟ اختار الوصف اللي يخص الأول.',
+        options: shuffle(distOpts),
+        explain: '«' + term.ar + '» = ' + term.meaning + '. أما «' + near[0].ar + '» فـ' + near[0].meaning + '.'
+      };
+    }
+    if (kind === 'use') {
+      var arSents = (term.sents || []).filter(function (x) { return String(x.a || '').trim(); });
+      if (!arSents.length) return null;
+      var useOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: x.ar, correct: x === term }; }));
+      if (useOpts.length < 3) return null;
+      return {
+        kind: kind,
+        q_en: 'A student says: «' + arSents[0].a + '» — which English term is being used?',
+        q_ar: 'الطالب بيقول في الحصة: «' + arSents[0].a + '» — إيه المصطلح الإنجليزي اللي بيستخدمه؟',
+        options: shuffle(useOpts),
+        explain: 'المعنى: ' + arSents[0].a + ' = ' + arSents[0].x + ' — المصطلح: ' + term.en + '.'
+      };
+    }
+    if (kind === 'translate') {
+      var trS = (term.sents || []).filter(function (x) { return String(x.a || '').trim() && String(x.x || '').trim(); });
+      if (!trS.length) return null;
+      var trOpts = uniqOpts([{ text: trS[0].a, ar: '', correct: true }].concat(others.map(function (x) {
+        var xs = (x.sents || []).filter(function (y) { return String(y.a || '').trim(); });
+        return { text: xs.length ? xs[0].a : '', ar: '', correct: false };
+      })));
+      if (trOpts.length < 3) return null;
+      return {
+        kind: kind,
+        q_en: 'Choose the correct Arabic translation: «' + trS[0].x + '»',
+        q_ar: 'اختار الترجمة العربية الصح للجملة: «' + trS[0].x + '»',
+        options: shuffle(trOpts),
+        explain: trS[0].x + ' = ' + trS[0].a
+      };
+    }
+    if (kind === 'explain') {
+      var exS = (term.sents || []).filter(function (x) { return String(x.x || '').trim(); });
+      if (!exS.length || !String(term.meaning || '').trim()) return null;
+      var exNear = shuffle(pool.filter(function (x) { return x !== term && String(x.meaning || '').trim(); })).slice(0, 3);
+      if (exNear.length < 3) return null;
+      var exOpts = uniqOpts([term].concat(exNear).map(function (x) { return { text: x.meaning, ar: x.en, correct: x === term }; }));
+      if (exOpts.length < 3) return null;
+      return {
+        kind: kind,
+        q_en: 'In «' + exS[0].x + '», what does «' + term.en + '» mean?',
+        q_ar: 'في الجملة «' + exS[0].x + '» — إيه معنى «' + term.en + '» من السياق؟',
+        options: shuffle(exOpts),
+        explain: '«' + term.en + '» هنا = ' + term.meaning + '. والجملة معناها: ' + ((exS[0].a) || '') + '.'
       };
     }
     var alt = altsOf(term)[0];
@@ -470,15 +541,37 @@
       explain: '«' + term.ar + '» = ' + term.en + '، ومن بدائلها: ' + altsOf(term).join(' / ') + '.'
     };
   }
-  var KINDS = ['meaning', 'reverse', 'stress', 'ipa', 'alt'];
+  var KINDS = ['meaning', 'reverse', 'blank', 'distinguish', 'use', 'translate', 'explain', 'alt', 'stress'];
+  /* weights keep pronunciation (stress) under ~10% of a set */
+  var KIND_W = { meaning: 2, reverse: 2, alt: 1, blank: 2, distinguish: 2, use: 1, translate: 2, explain: 1, stress: 1 };
+  function pickKind(counts, maxStress) {
+    var bag = [];
+    Object.keys(KIND_W).forEach(function (k) {
+      if (k === 'stress' && (counts.stress || 0) >= (maxStress == null ? 1 : maxStress)) return;
+      for (var i = 0; i < KIND_W[k]; i++) bag.push(k);
+    });
+    return bag[Math.floor(Math.random() * bag.length)];
+  }
+  function uniqOpts(list) {
+    var seen = {}, out = [];
+    list.forEach(function (o) {
+      var t = String(o.text == null ? '' : o.text).trim();
+      if (!t) return;
+      var kk = t.toLowerCase();
+      if (seen[kk]) return;
+      seen[kk] = 1; out.push({ text: t, ar: o.ar || '', correct: !!o.correct });
+    });
+    return out;
+  }
   function buildQuestions(pool, n) {
-    var out = [], guard = 0;
+    var out = [], guard = 0, counts = {};
     var order = shuffle(pool);
-    while (out.length < n && guard < n * 12) {
+    while (out.length < n && guard < n * 30) {
       guard++;
       var term = order[out.length % order.length];
-      var q = makeQuestion(term, pool, KINDS[Math.floor(Math.random() * KINDS.length)]);
-      if (q) out.push(q);
+      var kind = pickKind(counts);
+      var q = makeQuestion(term, pool, kind);
+      if (q) { counts[kind] = (counts[kind] || 0) + 1; out.push(q); }
     }
     return out;
   }
@@ -492,11 +585,11 @@
   /* ---------- cards journey ---------- */
   var jr = { slug: null, idx: 0, deck: [], answered: {}, correct: 0, awarded: 0 };
   function buildDeck(slug) {
-    var terms = termsOf(slug), deck = [];
+    var terms = termsOf(slug), deck = [], deckCounts = {};
     terms.forEach(function (t, i) {
       deck.push({ type: 'teach', term: t });
       if ((i + 1) % 4 === 0) {
-        var q = makeQuestion(t, terms, KINDS[i % KINDS.length]);
+        var q = makeQuestion(t, terms, pickKind(deckCounts));
         if (q) deck.push({ type: 'quiz', q: q, term: t });
       }
     });
@@ -594,14 +687,16 @@
 
   /* ---------- exam ---------- */
   var ESSAYS = {
-    aqeedah: { q_en: 'Explain the difference between monotheism and polytheism, with one example of each.', q_ar: 'اشرح الفرق بين التوحيد والشرك، ومع كل واحد مثال.', model: 'التوحيد هو إفراد الله بالعبادة والربوبية والأسماء والصفات، مثال: الدعاء والذبح لله وحده. الشرك هو صرف شيء من ذلك لغير الله، مثال: دعاء الأموات وطلب الحاجات منهم. القرآن سمّى التوحيد دين الأنبياء كلهم، وسمّى الشرك ظلمًا عظيمًا.' },
-    fiqh: { q_en: 'Put the five rulings (obligatory, recommended, permissible, disliked, forbidden) in order with one example each.', q_ar: 'رتّب الأحكام الخمسة (فرض، مستحب، مباح، مكروه، حرام) ومع كل واحد مثال.', model: 'الفرض: الصلوات الخمس. المستحب: صيام الاثنين والخميس. المباح: اختيار نوع الطعام. المكروه: الكلام أثناء الوضوء بلا حاجة. الحرام: أكل مال الناس بالباطل. الحكم الشرعي هو خطاب الله المتعلق بأفعال المكلفين.' },
-    seerah: { q_en: 'Describe the migration (hijrah) and why it marks the start of the Islamic calendar.', q_ar: 'احكِ الهجرة، وليه بقت بداية التاريخ الإسلامي.', model: 'الهجرة انتقال النبي ﷺ وأصحابه من مكة إلى المدينة بعد الاضطهاد والمقاطعة، بعد بيعتي العقبة. اختار عمر بن الخطاب الهجرة بداية للتقويم لأنها فرّقت بين مرحلتي الدعوة: الدعوة الفردية في مكة وبناء المجتمع في المدينة.' },
-    quran: { q_en: 'What do tafsir, tilawah and hifz add to each other?', q_ar: 'إيه العلاقة بين التفسير والتلاوة والحفظ؟', model: 'التلاوة تضبط النطق والتجويد، والحفظ يثبّت النص في الصدر، والتفسير يفهم المعنى والمراد. الطالب اللي بيجمع الثلاثة يقرأ صح ويفهم صح ويثبت، وده اللي بيخليه يعلّم غيره بعد كده.' },
-    hadith: { q_en: 'How do scholars judge a hadith to be authentic?', q_ar: 'إزاي العلماء يحكموا على الحديث إنه صحيح؟', model: 'بيبحثوا في السند: اتصال السلسلة، وعدالة الرواة وضبطهم، وخلوّه من الشذوذ والعلة. وبعدها يفحصوا المتن: عدم مخالفته للقرآن والحديث الأصح. لو السند والمتن سليمين يبقى صحيح، ولو خفّ الضبط يبقى حسن، ولو اختل شرط يبقى ضعيف.' },
-    akhlaq: { q_en: 'Why is patience described as light, and how does it show in daily life?', q_ar: 'ليه الصبر «نور»، وإزاي يبان في الحياة اليومية؟', model: 'الصبر حبس النفس على الطاعة وعن المعصية وعند البلاء. يبان في الاستمرار على المذاكرة، وكتمان الغضب، وعدم الشكوى للناس. وهو نور لأنه يهدي صاحبه للقرار الصح وقت الضيق.' },
-    muamalat: { q_en: 'Explain why riba is forbidden while trade is lawful.', q_ar: 'اشرح ليه الربا حرام والتجارة حلال.', model: 'التجارة فيها تبادل نفع ومخاطرة مشتركة وعمل، فربحها مقابل جهد. الربا زيادة مضمونة على رأس المال بلا عمل ولا مخاطرة، فبيفقر المدين ويجمّد المال عن الاستثمار. القرآن فرّق بينهما: «وأحل الله البيع وحرم الربا».' },
-    dawah: { q_en: 'How do dialogue and tolerance work together in daʿwah?', q_ar: 'إزاي الحوار والتسامح يشتغلوا مع بعض في الدعوة؟', model: 'الحوار معناه إنك تسمع وتشرح بالحجة، والتسامح معناه إنك تحترم الإنسان وتكره الفكرة الضالة، مش تسيب دينك. النتيجة إن الناس تسمع، والقلوب تتفتح، والدعوة توصل بالكلمة الطيبة من غير إجبار.' }
+    'aqeedah-creed': { q_en: 'Explain «tawhid» and «shirk» to a non-Arab student in class: what do you say in your own words, and which example do you use?', q_ar: 'اشرح «التوحيد» و«الشرك» لطالب أعجمي في الحصة: إيه اللي تقوله بكلامك، وإيه مثال تستخدمه؟', model: 'ابدأ بجملة واحدة: التوحيد إنك تعبد الله وحده، والشرك إنك تصرف حاجة من العبادة لغيره. مثال عملي: الدعاء — المسلم يدعو الله وحده؛ واللي يدعو ميتًا ويطلب منه حاجة وقع في الشرك. بعدها اسأل الطالب: «لو محتاج حاجة، تطلبها من مين؟» وده يثبّت المعنى أكتر من التعريف.' },
+    'fiqh-and-worship': { q_en: 'Teach the five rulings (obligatory, recommended, permissible, disliked, forbidden) to a non-Arab student, one everyday example each.', q_ar: 'اشرح الأحكام الخمسة لطالب أعجمي في الحصة، ومع كل حكم مثال من حياته اليومية.', model: 'الفرض: الصلوات الخمس — لازم. المستحب: صيام الاثنين والخميس — بياخد ثواب لو عمله. المباح: اختيار نوع الأكل — مفيش ثواب ولا عقاب. المكروه: الكلام أثناء الوضوء بلا حاجة — الأفضل تتركه. الحرام: أكل مال الناس بالباطل — ممنوع. اسأل الطالب بعد كل حكم: «لو عملته هيحصل إيه؟» عشان يربط الحكم بالفعل.' },
+    'hajj-rites': { q_en: 'Walk a non-Arab student through the rites of Hajj in order, in simple language.', q_ar: 'اشرح مناسك الحج بالترتيب لطالب أعجمي بكلام بسيط.', model: 'الإحرام من الميقات، ثم الطواف حول الكعبة سبعة أشواط، ثم السعي بين الصفا والمروة، ثم الوقوف بعرفة يوم ٩، ثم المبيت بمزدلفة، ثم رمي جمرة العقبة يوم النحر، ثم الحلق أو التقصير، ثم طواف الإفاضة. رتّبها على السبورة بالأرقام، واسأل الطالب يعيدها بترتيبها — الترتيب نفسه هو الدرس.' },
+    'prophetic-biography': { q_en: 'Tell the story of the migration (hijrah) to a non-Arab student and explain why it starts the Islamic calendar.', q_ar: 'احكِ الهجرة لطالب أعجمي في الحصة، وبيّن ليه بقت بداية التقويم الإسلامي.', model: 'الهجرة انتقال النبي ﷺ وأصحابه من مكة إلى المدينة بعد الاضطهاد والمقاطعة، بعد بيعتي العقبة. اختار عمر بن الخطاب الهجرة بداية للتقويم لأنها فرّقت بين مرحلتين: الدعوة الفردية في مكة وبناء المجتمع في المدينة. اسأل الطالب: «ليه مش بداية النبوة؟» وده يفتح حوار عن معنى بناء المجتمع.' },
+    'quranic-sciences': { q_en: 'Explain the difference between tilawah, hifz and tafsir to a non-Arab student, and how each supports the other.', q_ar: 'اشرح الفرق بين التلاوة والحفظ والتفسير لطالب أعجمي، وإزاي كل واحد يخدم التاني.', model: 'التلاوة تضبط النطق والتجويد، والحفظ يثبّت النص في الصدر، والتفسير يفهم المعنى والمراد. اضرب مثالًا بآية قصيرة: اقرأها (تلاوة)، ثم اطلب منه يرددها من غير النظر (حفظ)، ثم اشرح كلمة غريبة فيها (تفسير). الطالب اللي بيجمع الثلاثة يقرأ صح ويفهم صح ويثبت.' },
+    'hadith-sciences': { q_en: 'Explain to a non-Arab student how scholars judge a hadith to be authentic, in simple steps.', q_ar: 'اشرح لطالب أعجمي إزاي العالم يحكم على الحديث إنه صحيح، بخطوات بسيطة.', model: 'خطوتين: السند والمتن. في السند: السلسلة متصلة، والرواة عدول ضابطون، ومفيش شذوذ ولا علة خفية. وفي المتن: مش مخالف للقرآن ولا لحديث أصح. لو الشرطين سليمين يبقى صحيح، ولو خفّ الضبط يبقى حسن، ولو اختل شرط يبقى ضعيف. اسأله: «لو واحد في السلسلة مجهول، الحكم إيه؟»' },
+    'character-and-manners': { q_en: 'Explain «patience» to a non-Arab student and show how it appears in daily life.', q_ar: 'اشرح «الصبر» لطالب أعجمي في الحصة، وإزاي يبان في حياته اليومية.', model: 'الصبر حبس النفس على الطاعة وعن المعصية وعند البلاء. أمثلة من يومه: الاستمرار على المذاكرة، وكتمان الغضب وقت الخلاف، وعدم الشكوى للناس. ليه «نور»؟ لأنه يهدي صاحبه للقرار الصح وقت الضيق. اسأله عن موقف حصل له الأسبوع ده، وخليه يوصف مين صبر فيه.' },
+    'family-and-transactions': { q_en: 'Explain to a non-Arab student why riba is forbidden while trade is lawful, with one example.', q_ar: 'اشرح لطالب أعجمي ليه الربا حرام والتجارة حلال، بمثال واحد.', model: 'التجارة فيها تبادل نفع ومخاطرة مشتركة وعمل، فربحها مقابل جهد. الربا زيادة مضمونة على رأس المال بلا عمل ولا مخاطرة، فبيفقر المدين ويجمّد المال عن الاستثمار. مثال: واحد يستلف ١٠٠ ويرد ١٢٠ بشرط — الزيادة دي ربا. أما يشتري بضاعة ويبيعها بربح — دي تجارة. اسأله يفرّق بين الحالتين بنفسه.' },
+    'contemporary-fiqh': { q_en: 'Explain one contemporary fiqh term (e.g. «fatwa», «ijtihad», «maslaha») to a non-Arab student with a real-life example.', q_ar: 'اشرح مصطلح فقهي معاصر (زي «الفتوى» أو «الاجتهاد» أو «المصلحة») لطالب أعجمي بمثال من الواقع.', model: 'مثال بالفتوى: الفتوى حكم شرعي في واقعة معينة بيصدره مفتٍ مؤهل، ومش لازم تكون حكمًا عامًا. مثال واقعي: «حكم بيع التقسيط» — المفتي ينظر في العقد والشروط ويحكم في الحالة. اسأل الطالب: «إيه الفرق بين الفتوى والقضاء؟» — الفتوى تُخبر، والقضاء يُلزم.' },
+    'teacher-vocabulary': { q_en: 'Show how you would use three classroom phrases to run a speaking activity with non-Arab students.', q_ar: 'اشرح إزاي تستخدم تلات عبارات من لغة الفصل عشان تدير نشاط كلام مع طلاب أعاجم.', model: 'اختار تلات: «افتح كتابك على صفحة…»، «اقرأ الجملة دي بصوت عالي»، «اسأل زميلك السؤال ده». ابدأ بالأولى لتحديد المهمة، والتانية لتشغيل النطق، والتالتة لتحويل الحصة لحوار ثنائي. النشاط: الطالب يقرأ الجملة، وبعدها يسأل زميله سؤال عن معناها، وبعدها يعيد المعنى بكلامه — بكده الحصة بقت كلام مش حفظ.' }
   };
   function viewExam(slug) {
     var topic = topicBySlug(slug);
