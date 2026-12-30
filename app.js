@@ -38,10 +38,12 @@
     return n;
   }
   function fixText(s){return String(s==null?'':s).replace(/\uFDFA/g,'(peace be upon him)');}
-  function noteNode(s){var txt=fixText(s),out=[],re=/[A-Za-z][A-Za-z'\u2019\- ]*/g,last=0,m;
-    while((m=re.exec(txt))){if(m.index>last)out.push(document.createTextNode(txt.slice(last,m.index)));
-      var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.style.direction='ltr';sp.textContent=m[0].trim();out.push(sp);out.push(document.createTextNode(' '));last=m.index+m[0].length;}
-    if(last<txt.length)out.push(document.createTextNode(txt.slice(last)));return out;}
+  /* wrap every latin run inside Arabic text with LRI (U+2066) / PDI (U+2069) so bidi keeps it in place */
+  var LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9'\u2019\-\. ]*[A-Za-z0-9]|[A-Za-z0-9]/g;
+  function isoLatin(s) {
+    return String(s == null ? '' : s).replace(LATIN_RUN, function (m) { return '\u2066' + m + '\u2069'; });
+  }
+  function noteNode(s) { return [document.createTextNode(isoLatin(fixText(s)))]; }
   function slugify(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, '-'); }
   function key(t) { return t.t + '/' + slugify(t.en); }
   function termUrl(slug) { return '#/term/' + slugify(slug); }
@@ -106,18 +108,28 @@
     if (!f) return null;
     return { file: f, start: seg[0], dur: seg[1] };
   }
-  function play(kind, t) {
+  function play(kind, t, rate) {
     var clip = clipFor(kind, t);
     if (!clip) return;
     if (!player) { player = new Audio(); }
     try {
       if (player.src.indexOf(clip.file) === -1) player.src = clip.file;
       player.pause();
+      player.playbackRate = rate || 1;
       player.currentTime = clip.start;
       var stopAt = clip.start + clip.dur;
       player.ontimeupdate = function () { if (player.currentTime >= stopAt) { player.pause(); player.ontimeupdate = null; } };
       player.play().catch(function () {});
     } catch (e) {}
+  }
+  function audioRow(t, extra) {
+    var row = el('div', { class: 'audiorow' });
+    if (AUDIO.enabled && clipFor('w', t)) {
+      row.appendChild(el('button', { class: 'btn small', type: 'button', 'aria-label': 'اسمع الكلمة', onclick: function () { play('w', t, 1); }, text: '▶ اسمع' }));
+      row.appendChild(el('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'اسمع الكلمة ببطء', onclick: function () { play('w', t, 0.7); }, text: '▶ بطيء' }));
+    }
+    if (extra) extra.forEach(function (n) { if (n) row.appendChild(n); });
+    return row;
   }
   function cue(name) {
     if (!AUDIO.enabled || !AUDIO.cues || !AUDIO.cues[name]) return;
@@ -263,16 +275,11 @@
       ]));
     });
     var note = (G.altNote || {})[slugify(t.en)];
-    var footer = el('footer', {}, [
+    var links = el('div', { class: 'linkrow' }, [
       (t.cam ? el('a', { href: t.cam, target: '_blank', rel: 'noopener noreferrer', text: 'Cambridge ↗' }) : null),
       el('a', { href: t.yg || youglish(t.en), target: '_blank', rel: 'noopener noreferrer', text: 'YouGlish ↗' })
     ]);
-    if (AUDIO.enabled && clipFor('w', t)) {
-      footer.appendChild(el('button', { class: 'btn small ghost', type: 'button', onclick: function () { play('w', t); }, text: '▶ الكلمة' }));
-      if (clipFor('e', t)) footer.appendChild(el('button', { class: 'btn small ghost', type: 'button', onclick: function () { play('e', t); }, text: '▶ المثال' }));
-    } else {
-      footer.appendChild(el('span', { class: 'audio-none', text: 'الصوت قيد التسجيل' }));
-    }
+    var footer = el('footer', {});
     var learnLabel = el('label', { class: 'learn' }, [
       el('input', { type: 'checkbox', checked: isLearned ? 'checked' : null, onchange: function (e) {
         if (e.target.checked) state.learned[k] = true; else delete state.learned[k];
@@ -289,13 +296,17 @@
     footer.appendChild(learnLabel);
     var card = el('article', { class: 'term' + (isLearned ? ' learned' : ''), id: 'term-' + slugify(t.en) }, [
       head,
-      plateNode(t, topic),
+      audioRow(t),
+      links,
       altList,
-      note ? el('p', { class: 'note', text: note }) : null,
-      syllableNode(t.syll),
-      el('div', { class: 'ipa', text: t.ipa }),
+      plateNode(t, topic),
       el('p', { class: 'ex', dir: 'ltr', text: fixText(t.ex) }),
-      el('p', { class: 'note' }, noteNode(t.note)),
+      el('div', { class: 'pron' }, [
+        syllableNode(t.syll),
+        (t.ipa && t.ipa_display !== false) ? el('div', { class: 'ipa', text: t.ipa }) : null,
+        t.note ? el('p', { class: 'note' }, noteNode(t.note)) : null,
+        note ? el('p', { class: 'note', text: note }) : null
+      ]),
       footer
     ]);
     if (opts.highlight) card.style.boxShadow = '0 0 0 3px var(--brass)';
@@ -542,7 +553,7 @@
       } else if (c.type === 'quiz') {
         var q = c.q;
         stage.appendChild(el('div', { class: 'count', text: 'سؤال سريع' }));
-        var box = el('div', { class: 'qbox' }, [el('h4', { text: q.q_en }), el('p', { class: 'arq', text: q.q_ar })]);
+        var box = el('div', { class: 'qbox' }, [el('h4', { text: q.q_en }), el('p', { class: 'arq', text: isoLatin(q.q_ar) })]);
         var opts = el('div', { class: 'opts' });
         var fb = el('div', { class: 'fb', style: 'display:none' });
         q.options.forEach(function (o) {
@@ -554,7 +565,7 @@
             });
             if (!opt.correct) btn.classList.add('wrong'); else { jr.correct++; addPoints(20); }
             fb.style.display = 'block';
-            fb.textContent = (opt.correct ? '✅ صح. ' : '❌ غلط. ') + q.explain;
+            fb.textContent = (opt.correct ? '✅ صح. ' : '❌ غلط. ') + isoLatin(q.explain);
             drawGrid();
           }));
         });
@@ -621,7 +632,7 @@
         }));
       });
       qEl.appendChild(opts);
-      qEl.appendChild(el('div', { class: 'fb', style: 'display:none', text: q.explain }));
+      qEl.appendChild(el('div', { class: 'fb', style: 'display:none', text: isoLatin(q.explain) }));
       qEl.dataset.explain = '1';
       box.appendChild(qEl);
     });
@@ -644,7 +655,7 @@
       Array.prototype.forEach.call(box.querySelectorAll('.qbox'), function (qEl, qi) {
         var q = qs[qi];
         Array.prototype.forEach.call(qEl.querySelectorAll('.opt'), function (b2, bi) { if (q.options[bi].correct) b2.classList.add('right'); });
-        var fb = qEl.querySelector('.fb'); if (fb) { fb.style.display = 'block'; fb.textContent = q.explain; }
+        var fb = qEl.querySelector('.fb'); if (fb) { fb.style.display = 'block'; fb.textContent = isoLatin(q.explain); }
       });
       var pctScore = Math.round((score / qs.length) * 100);
       state.exams[slug] = Math.max(state.exams[slug] || 0, pctScore);
@@ -734,17 +745,11 @@
     var wrap = el('div', { class: 'journey', style: 'max-width:820px' });
     main.appendChild(el('section', { class: 'block' }, [wrap]));
     wrap.appendChild(el('div', { class: 'sec-head' }, [
-      el('div', {}, [el('h2', { text: t.en, style: 'font-family:Nunito,sans-serif;direction:ltr;text-align:left' }), el('p', { class: 'ar', text: t.ar + (t.meaning ? ' — ' + t.meaning : '') })]),
+      el('div', {}, [el('h1', { class: 'termword', dir: 'ltr', text: t.en }), el('p', { class: 'ar', text: isoLatin(t.ar + (t.meaning ? ' — ' + t.meaning : '')) })]),
       el('a', { class: 'btn ghost small', href: '#/track/' + t.t, text: 'رجوع للمسار: ' + (topic.ar || '') })
     ]));
-    var pron = el('div', { class: 'story', style: 'margin-bottom:14px' });
-    if (t.syll || (t.ipa && t.ipa_display !== false)) {
-      pron.appendChild(syllableNode(t.syll));
-      if (t.ipa && t.ipa_display !== false) pron.appendChild(el('div', { class: 'ipa', text: t.ipa }));
-      if (t.note) pron.appendChild(el('p', { class: 'note' }, noteNode(t.note)));
-    } else {
-      /* no pronunciation data yet: show nothing rather than a placeholder */
-    }
+    wrap.appendChild(audioRow(t));
+    /* links (alternatives) sit right under the audio buttons */
     var alts = altsOf(t);
     if (alts.length) {
       var ul = el('ul', { class: 'alts' });
@@ -754,7 +759,14 @@
           el('span', { class: 'tag2', text: 'YouGlish' })
         ]));
       });
-      pron.appendChild(ul);
+      wrap.appendChild(ul);
+    }
+    /* pronunciation details last, and always smaller than the word */
+    var pron = el('div', { class: 'story', style: 'margin-bottom:14px' });
+    if (t.syll || (t.ipa && t.ipa_display !== false)) {
+      pron.appendChild(syllableNode(t.syll));
+      if (t.ipa && t.ipa_display !== false) pron.appendChild(el('div', { class: 'ipa', text: t.ipa }));
+      if (t.note) pron.appendChild(el('p', { class: 'note' }, noteNode(t.note)));
     }
     wrap.appendChild(pron);
 
