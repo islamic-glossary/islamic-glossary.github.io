@@ -765,7 +765,7 @@
     var resultBox = el('div', { class: 'story', style: 'display:none' });
     qs.forEach(function (q, qi) {
       var qEl = el('div', { class: 'qbox', style: 'margin-bottom:14px' }, [
-        el('h4', {}, [el('span', { class: 'qn', text: (qi + 1) + '.' }), el('span', { dir: 'ltr', text: q.q_en })]),
+        el('h4', {}, [el('span', { class: 'qn', text: (qi + 1) + '. ' }), el('span', { dir: 'ltr', text: q.q_en })]),
         el('p', { class: 'arq', text: q.q_ar })
       ]);
       var opts = el('div', { class: 'opts' });
