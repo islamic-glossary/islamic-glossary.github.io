@@ -420,6 +420,27 @@
     for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
     return arr;
   }
+  var KINDS = ['meaning', 'reverse', 'blank', 'distinguish', 'use', 'translate', 'explain', 'alt', 'stress'];
+  var KIND_W = { meaning: 2, reverse: 2, alt: 1, blank: 2, distinguish: 2, use: 1, translate: 2, explain: 1, stress: 1 };
+  function pickKind(counts, maxStress) {
+    var bag = [];
+    Object.keys(KIND_W).forEach(function (k) {
+      if (k === 'stress' && (counts.stress || 0) >= (maxStress == null ? 1 : maxStress)) return;
+      for (var i = 0; i < KIND_W[k]; i++) bag.push(k);
+    });
+    return bag[Math.floor(Math.random() * bag.length)];
+  }
+  function uniqOpts(list) {
+    var seen = {}, out = [];
+    list.forEach(function (o) {
+      var t = String(o.text == null ? '' : o.text).trim();
+      if (!t) return;
+      var kk = t.toLowerCase();
+      if (seen[kk]) return;
+      seen[kk] = 1; out.push({ text: t, ar: o.ar || '', correct: !!o.correct, label: o.label || '' });
+    });
+    return out;
+  }
   function sameTopic(term, pool) {
     return pool.filter(function (x) { return x !== term && x.t === term.t; });
   }
