@@ -420,166 +420,188 @@
     for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
     return arr;
   }
+  function sameTopic(term, pool) {
+    return pool.filter(function (x) { return x !== term && x.t === term.t; });
+  }
+  function nearNeighbors(term, pool, n) {
+    var a = shuffle(sameTopic(term, pool));
+    var b = shuffle(pool.filter(function (x) { return x !== term && x.t !== term.t; }));
+    return a.concat(b).slice(0, n);
+  }
+  function sentenceWithWord(t) {
+    var w = String(t.en || '').trim();
+    if (!w) return null;
+    var esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var re = new RegExp('\\b' + esc + '\\b', 'i');
+    var hits = (t.sents || []).filter(function (s) { return String(s.x || '').trim() && re.test(s.x); });
+    return hits.length ? { re: re, s: hits[0] } : null;
+  }
+  function sentenceWithArabic(t) {
+    var ar = String(t.ar || '').trim();
+    if (!ar) return null;
+    var hits = (t.sents || []).filter(function (s) { return String(s.a || '').trim() && s.a.indexOf(ar) > -1; });
+    return hits.length ? hits[0] : null;
+  }
+  function enAlts(t) {
+    var trs = [].concat(t.translit || []).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+    var prim = String(t.en || '').toLowerCase();
+    return (t.alts || []).filter(function (a) {
+      var s = String(a || '').trim();
+      if (!s) return false;
+      var low = s.toLowerCase();
+      return low !== prim && trs.indexOf(low) === -1;
+    });
+  }
   function makeQuestion(term, pool, kind) {
     var others = shuffle(pool.filter(function (x) { return x !== term; })).slice(0, 3);
     if (others.length < 3) return null;
     if (kind === 'meaning') {
-      if (!String(term.en || '').trim() || others.some(function (x) { return !String(x.en || '').trim(); })) return null;
+      if (!String(term.en || '').trim()) return null;
+      var mOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: '', correct: x === term }; }));
+      if (mOpts.length < 3) return null;
       return {
         kind: kind,
         q_en: 'What is the English term for «' + term.ar + '»?',
-        q_ar: 'إيه المصطلح الإنجليزي المقابل لكلمة «' + term.ar + '»؟',
-        options: shuffle([term].concat(others).map(function (x) {
-          return { text: x.en, ar: x.ar, correct: x === term };
-        })),
-        explain: '«' + term.ar + '» = ' + term.en + ' — ' + term.ipa + ' — الضغط: ' + term.syll + '.'
+        q_ar: 'ما المصطلح الإنجليزي المقابل لكلمة «' + term.ar + '»؟',
+        options: shuffle(mOpts),
+        explain: '«' + term.ar + '» = ' + term.en + '.'
       };
     }
     if (kind === 'reverse') {
-      if (!String(term.ar || '').trim() || others.some(function (x) { return !String(x.ar || '').trim(); })) return null;
+      if (!String(term.ar || '').trim()) return null;
+      var rOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.ar, ar: '', correct: x === term }; }));
+      if (rOpts.length < 3) return null;
       return {
         kind: kind,
         q_en: 'Which Arabic term matches «' + term.en + '»?',
         q_ar: 'أي مصطلح عربي يقابل «' + term.en + '»؟',
-        options: shuffle([term].concat(others).map(function (x) {
-          return { text: x.ar, ar: '', correct: x === term };
-        })),
-        explain: term.en + ' = ' + term.ar + '. ' + term.note
-      };
-    }
-    if (kind === 'stress') {
-      var parts = syllableParts(term.syll);
-      var stressed = parts.filter(function (p) { return p.stressed; })[0];
-      var opts = parts.map(function (p) { return { text: p.text.toLowerCase(), ar: '', correct: stressed ? p.text === stressed.text : false }; });
-      if (opts.length < 2) return null;
-      return {
-        kind: kind,
-        q_en: 'Where is the stress in «' + term.en + '»?',
-        q_ar: 'فين مكان الضغط في «' + term.en + '»؟',
-        options: shuffle(opts),
-        explain: 'الضغط على «' + (stressed ? stressed.text : term.syll) + '»: ' + term.syll + ' — ' + term.note
+        options: shuffle(rOpts),
+        explain: term.en + ' = ' + term.ar + '.'
       };
     }
     if (kind === 'blank') {
-      var word = String(term.en || '').trim();
-      if (!word) return null;
-      var esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      var reB = new RegExp('\\b' + esc + '\\b', 'i');
-      var withWord = (term.sents || []).filter(function (x) { return String(x.x || '').trim() && reB.test(x.x); });
-      if (!withWord.length) return null;
-      var sent = withWord[0].x;
-      var masked = sent.replace(reB, '____');
-      var blankOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: '', correct: x === term }; }));
-      if (blankOpts.length < 3) return null;
+      var sw = sentenceWithWord(term);
+      if (!sw) return null;
+      var masked = sw.s.x.replace(sw.re, '____');
+      var bOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: '', correct: x === term }; }));
+      if (bOpts.length < 3) return null;
       return {
         kind: kind,
         q_en: 'Complete the sentence: ' + masked,
-        q_ar: 'أكمل الجملة بالكلمة الصح: ' + masked,
-        options: shuffle(blankOpts),
-        explain: 'الجملة الأصلية: ' + sent + ' — يعني: ' + ((term.sents[0] || {}).a || term.ar)
+        q_ar: 'أكمل الجملة بالكلمة الصحيحة: ' + masked,
+        options: shuffle(bOpts),
+        explain: 'الجملة كاملة: ' + sw.s.x + (sw.s.a ? ' — ومعناها: ' + sw.s.a : '')
       };
     }
     if (kind === 'distinguish') {
       if (!String(term.meaning || '').trim()) return null;
-      var near = shuffle(pool.filter(function (x) { return x !== term && String(x.meaning || '').trim(); })).slice(0, 3);
+      var near = nearNeighbors(term, pool, 3);
       if (near.length < 3) return null;
-      var distOpts = uniqOpts([term].concat(near).map(function (x) { return { text: x.meaning, ar: x.en, correct: x === term }; }));
-      if (distOpts.length < 3) return null;
+      var dOpts = uniqOpts([term].concat(near).map(function (x) { return { text: x.meaning, ar: '', correct: x === term }; }));
+      if (dOpts.length < 3) return null;
       return {
         kind: kind,
-        q_en: 'Which description fits «' + term.en + '» and not «' + near[0].en + '»?',
-        q_ar: 'إيه الفرق بين «' + term.ar + '» و«' + near[0].ar + '»؟ اختار الوصف اللي يخص الأول.',
-        options: shuffle(distOpts),
-        explain: '«' + term.ar + '» = ' + term.meaning + '. أما «' + near[0].ar + '» فـ' + near[0].meaning + '.'
+        q_en: 'Which description belongs to «' + term.en + '» and not to «' + near[0].en + '»?',
+        q_ar: 'ما الفرق بين «' + term.ar + '» و«' + near[0].ar + '»؟ اختر الوصف الذي يخص الأول.',
+        options: shuffle(dOpts),
+        explain: '«' + term.ar + '»: ' + term.meaning + '. أما «' + near[0].ar + '»: ' + near[0].meaning + '.'
       };
     }
     if (kind === 'use') {
-      var arSents = (term.sents || []).filter(function (x) { return String(x.a || '').trim(); });
-      if (!arSents.length) return null;
-      var useOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: x.ar, correct: x === term }; }));
-      if (useOpts.length < 3) return null;
+      var uS = sentenceWithArabic(term);
+      if (!uS) return null;
+      var uOpts = uniqOpts([term].concat(others).map(function (x) { return { text: x.en, ar: '', correct: x === term }; }));
+      if (uOpts.length < 3) return null;
       return {
         kind: kind,
-        q_en: 'A student says: «' + arSents[0].a + '» — which English term is being used?',
-        q_ar: 'الطالب بيقول في الحصة: «' + arSents[0].a + '» — إيه المصطلح الإنجليزي اللي بيستخدمه؟',
-        options: shuffle(useOpts),
-        explain: 'المعنى: ' + arSents[0].a + ' = ' + arSents[0].x + ' — المصطلح: ' + term.en + '.'
+        q_en: 'A student says: «' + uS.a + '» — which English term is being used?',
+        q_ar: 'يقول الطالب في الحصة: «' + uS.a + '» — ما المصطلح الإنجليزي المستخدم؟',
+        options: shuffle(uOpts),
+        explain: 'المعنى: ' + uS.a + ' — أي ' + uS.x + '. المصطلح: ' + term.en + '.'
       };
     }
     if (kind === 'translate') {
-      var trS = (term.sents || []).filter(function (x) { return String(x.a || '').trim() && String(x.x || '').trim(); });
+      var trS = (term.sents || []).filter(function (s) { return String(s.a || '').trim() && String(s.x || '').trim(); });
       if (!trS.length) return null;
-      var trOpts = uniqOpts([{ text: trS[0].a, ar: '', correct: true }].concat(others.map(function (x) {
-        var xs = (x.sents || []).filter(function (y) { return String(y.a || '').trim(); });
+      var trNear = nearNeighbors(term, pool, 3).map(function (x) {
+        var xs = (x.sents || []).filter(function (s) { return String(s.a || '').trim(); });
         return { text: xs.length ? xs[0].a : '', ar: '', correct: false };
-      })));
+      });
+      var trOpts = uniqOpts([{ text: trS[0].a, ar: '', correct: true }].concat(trNear));
       if (trOpts.length < 3) return null;
       return {
         kind: kind,
         q_en: 'Choose the correct Arabic translation: «' + trS[0].x + '»',
-        q_ar: 'اختار الترجمة العربية الصح للجملة: «' + trS[0].x + '»',
+        q_ar: 'اختر الترجمة العربية الصحيحة للجملة: «' + trS[0].x + '»',
         options: shuffle(trOpts),
         explain: trS[0].x + ' = ' + trS[0].a
       };
     }
     if (kind === 'explain') {
-      var exS = (term.sents || []).filter(function (x) { return String(x.x || '').trim(); });
-      if (!exS.length || !String(term.meaning || '').trim()) return null;
-      var exNear = shuffle(pool.filter(function (x) { return x !== term && String(x.meaning || '').trim(); })).slice(0, 3);
-      if (exNear.length < 3) return null;
-      var exOpts = uniqOpts([term].concat(exNear).map(function (x) { return { text: x.meaning, ar: x.en, correct: x === term }; }));
-      if (exOpts.length < 3) return null;
+      var eS = (term.sents || []).filter(function (s) { return String(s.x || '').trim(); });
+      if (!eS.length || !String(term.meaning || '').trim()) return null;
+      var eNear = nearNeighbors(term, pool, 3);
+      if (eNear.length < 3) return null;
+      var eOpts = uniqOpts([term].concat(eNear).map(function (x) { return { text: x.meaning, ar: '', correct: x === term }; }));
+      if (eOpts.length < 3) return null;
       return {
         kind: kind,
-        q_en: 'In «' + exS[0].x + '», what does «' + term.en + '» mean?',
-        q_ar: 'في الجملة «' + exS[0].x + '» — إيه معنى «' + term.en + '» من السياق؟',
-        options: shuffle(exOpts),
-        explain: '«' + term.en + '» هنا = ' + term.meaning + '. والجملة معناها: ' + ((exS[0].a) || '') + '.'
+        q_en: 'In «' + eS[0].x + '», what does «' + term.en + '» mean?',
+        q_ar: 'في الجملة «' + eS[0].x + '» — ما معنى «' + term.en + '» من السياق؟',
+        options: shuffle(eOpts),
+        explain: '«' + term.en + '» هنا: ' + term.meaning + (eS[0].a ? '. ومعنى الجملة: ' + eS[0].a : '') + '.'
       };
     }
-    var alt = altsOf(term)[0];
-    if (!alt) return null;
+    if (kind === 'stress') {
+      var parts = syllableParts(term.syll);
+      if (parts.length < 3) return null;
+      var seen = {}, sOpts = [];
+      parts.forEach(function (p, idx) {
+        var k = String(p.text).toLowerCase();
+        if (seen[k]) return;
+        seen[k] = 1;
+        sOpts.push({ text: p.text.toLowerCase(), label: 'المقطع ' + (idx + 1), ar: '', correct: !!p.stressed });
+      });
+      if (sOpts.length < 3) return null;
+      if (!sOpts.some(function (o) { return o.correct; })) sOpts[0].correct = true;
+      return {
+        kind: kind,
+        q_en: 'Where is the stress in «' + term.en + '»?',
+        q_ar: 'أين موضع الضغط في «' + term.en + '»؟',
+        options: shuffle(sOpts),
+        explain: 'الضغط على «' + (parts.filter(function (p) { return p.stressed; })[0] || parts[0]).text + '» — ' + term.syll + '.'
+      };
+    }
+    var altList = enAlts(term);
+    if (!altList.length) return null;
+    var aOpts = uniqOpts([{ text: altList[0], ar: '', correct: true }].concat(others.map(function (x) {
+      var l = enAlts(x);
+      return { text: l.length ? l[0] : x.en, ar: '', correct: false };
+    })));
+    if (aOpts.length < 3) return null;
     return {
       kind: 'alt',
       q_en: 'Which of these is a correct alternative translation of «' + term.ar + '»?',
-      q_ar: 'أي بديل من دول ترجمة صحيحة لـ«' + term.ar + '»؟',
-      options: shuffle([{ text: alt, ar: '', correct: true }].concat(others.map(function (x) {
-        return { text: altsOf(x)[0] || x.en, ar: '', correct: false };
-      }))),
-      explain: '«' + term.ar + '» = ' + term.en + '، ومن بدائلها: ' + altsOf(term).join(' / ') + '.'
+      q_ar: 'أي بديل من هذه بديل صحيح لترجمة «' + term.ar + '»؟',
+      options: shuffle(aOpts),
+      explain: '«' + term.ar + '» = ' + term.en + '، ومن بدائلها: ' + altList.join(' / ') + '.'
     };
   }
-  var KINDS = ['meaning', 'reverse', 'blank', 'distinguish', 'use', 'translate', 'explain', 'alt', 'stress'];
-  /* weights keep pronunciation (stress) under ~10% of a set */
-  var KIND_W = { meaning: 2, reverse: 2, alt: 1, blank: 2, distinguish: 2, use: 1, translate: 2, explain: 1, stress: 1 };
-  function pickKind(counts, maxStress) {
-    var bag = [];
-    Object.keys(KIND_W).forEach(function (k) {
-      if (k === 'stress' && (counts.stress || 0) >= (maxStress == null ? 1 : maxStress)) return;
-      for (var i = 0; i < KIND_W[k]; i++) bag.push(k);
-    });
-    return bag[Math.floor(Math.random() * bag.length)];
-  }
-  function uniqOpts(list) {
-    var seen = {}, out = [];
-    list.forEach(function (o) {
-      var t = String(o.text == null ? '' : o.text).trim();
-      if (!t) return;
-      var kk = t.toLowerCase();
-      if (seen[kk]) return;
-      seen[kk] = 1; out.push({ text: t, ar: o.ar || '', correct: !!o.correct });
-    });
-    return out;
-  }
   function buildQuestions(pool, n) {
-    var out = [], guard = 0, counts = {};
+    var out = [], guard = 0, counts = {}, seenSig = {};
     var order = shuffle(pool);
     while (out.length < n && guard < n * 30) {
       guard++;
       var term = order[out.length % order.length];
       var kind = pickKind(counts);
       var q = makeQuestion(term, pool, kind);
-      if (q) { counts[kind] = (counts[kind] || 0) + 1; out.push(q); }
+      if (q) {
+        var sig = term.id + '|' + kind;
+        if (seenSig[sig]) continue;
+        seenSig[sig] = 1;
+        counts[kind] = (counts[kind] || 0) + 1;
+        out.push(q);
+      }
     }
     return out;
   }
