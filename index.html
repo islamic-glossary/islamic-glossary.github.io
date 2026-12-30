@@ -100,13 +100,20 @@ section.block{padding:30px 0}
 .alts li{font-size:.86rem;color:var(--ink-soft);direction:ltr;text-align:left}
 .alts li a{color:var(--navy-2);text-decoration:none;border-bottom:1px dotted var(--line)}
 .alts li .tag2{font-size:.72rem;color:var(--brass);border:1px solid var(--brass-soft);border-radius:999px;padding:0 6px;margin-inline-start:6px}
-.syl{font-family:Nunito,sans-serif;font-weight:700;font-size:1.05rem;color:var(--ink-soft);direction:ltr;text-align:left}
+.audiorow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px}
+.linkrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:.82rem;margin:0 0 4px}
+.linkrow a{color:var(--navy-2);text-decoration:none;border-bottom:1px dotted var(--line)}
+.pron{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:4px}
+.termword{font-family:Nunito,sans-serif;font-weight:800;font-size:2.1rem;line-height:1.1;color:var(--ink);letter-spacing:-.015em;margin:0;direction:ltr;text-align:left}
+.termword + .ar,.termword ~ .ar{font-size:1rem;color:var(--ink-soft);font-weight:600}
+@media(max-width:480px){.termword{font-size:1.75rem}}
+.syl{font-family:Nunito,sans-serif;font-weight:600;font-size:.8rem;color:var(--ink-soft);direction:ltr;text-align:left;letter-spacing:.02em}
 .syl b{color:var(--brass);font-weight:800}
-.ipa{font-size:.95rem;color:var(--navy-2);direction:ltr;text-align:left}
+.ipa{font-size:.8rem;color:var(--ink-soft);direction:ltr;text-align:left}
 .ar{margin:0;font-weight:600;font-size:1.06rem}
 .ex{margin:0;font-family:Nunito,sans-serif;font-size:.95rem;direction:ltr;text-align:left;color:var(--ink)}
 .exa{margin:0 0 6px;font-family:"IBM Plex Sans Arabic",sans-serif;font-size:.86rem;color:var(--ink-soft);direction:rtl;text-align:right}
-.note{margin:0;font-size:.86rem;color:var(--ink-soft);border-inline-start:3px solid var(--brass);padding-inline-start:9px}
+.note{margin:0;font-size:.78rem;color:var(--ink-soft);border-inline-start:3px solid var(--brass);padding-inline-start:9px}
 .term footer{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:8px;border-top:1px solid var(--line);font-size:.83rem}
 .term footer a{min-height:34px;display:inline-flex;align-items:center;gap:4px}
 .audio-none{font-size:.78rem;color:var(--ink-soft);background:var(--paper-2);border-radius:999px;padding:2px 9px}
