@@ -132,6 +132,40 @@
       player.play().catch(function () {});
     } catch (e) {}
   }
+  /* per-sentence audio: files.s[slug] + s[slug][i] = [start, dur] */
+  function clipForS(t, i) {
+    if (!AUDIO.enabled) return null;
+    var key = slugify(t.en);
+    var files = AUDIO.files && AUDIO.files.s;
+    var segs = AUDIO.s && AUDIO.s[key];
+    if (!files || !segs) return null;
+    var f = files[key];
+    if (!f) return null;
+    var seg = segs[i];
+    if (!seg || seg.length < 2) return null;
+    return { file: f, start: seg[0], dur: seg[1] };
+  }
+  function playClip(clip, rate) {
+    if (!clip) return;
+    if (!player) { player = new Audio(); }
+    try {
+      if (player.src.indexOf(clip.file) === -1) player.src = clip.file;
+      player.pause();
+      player.playbackRate = rate || 1;
+      player.currentTime = clip.start;
+      var stopAt = clip.start + clip.dur;
+      player.ontimeupdate = function () { if (player.currentTime >= stopAt) { player.pause(); player.ontimeupdate = null; } };
+      player.play().catch(function () {});
+    } catch (e) {}
+  }
+  function sentAudioRow(t, i) {
+    var clip = clipForS(t, i);
+    if (!clip) return null;
+    return el('span', { class: 'sentaudio' }, [
+      el('button', { class: 'btn tiny', type: 'button', 'aria-label': 'اسمع الجملة', onclick: function () { playClip(clip, 1); }, text: '🔊' }),
+      el('button', { class: 'btn tiny ghost', type: 'button', 'aria-label': 'اسمع الجملة ببطء', onclick: function () { playClip(clip, 0.7); }, text: '0.7×' })
+    ]);
+  }
   function audioRow(t, extra) {
     var row = el('div', { class: 'audiorow' });
     if (AUDIO.enabled && clipFor('w', t)) {
@@ -924,13 +958,17 @@
     function drawSents() {
       listBox.innerHTML = '';
       var groups = {};
-      (t.sents || []).forEach(function (s) { if (sentFilter && s.l !== sentFilter) return; (groups[s.l] = groups[s.l] || []).push(s); });
+      (t.sents || []).forEach(function (s, i) { if (sentFilter && s.l !== sentFilter) return; (groups[s.l] = groups[s.l] || []).push({ s: s, i: i }); });
       var keys = Object.keys(groups);
       if (!keys.length) listBox.appendChild(el('p', { class: 'count', text: 'مفيش جمل في المستوى ده.' }));
       keys.sort(function (a, b) { return LEVELS.indexOf(a) - LEVELS.indexOf(b); }).forEach(function (lv) {
         listBox.appendChild(el('h4', { style: 'margin:8px 0 2px;color:var(--teal);font-family:Nunito,sans-serif', text: lv }));
-        groups[lv].forEach(function (s) {
-          listBox.appendChild(el('p', { class: 'ex', style: 'margin:0', dir: 'ltr', text: fixText(s.x) }));
+        groups[lv].forEach(function (o) {
+          var s = o.s, row = el('div', { class: 'sentrow' }, [
+            el('p', { class: 'ex', style: 'margin:0', dir: 'ltr', text: fixText(s.x) }),
+            sentAudioRow(t, o.i)
+          ]);
+          listBox.appendChild(row);
           if (s.a) listBox.appendChild(el('p', { class: 'exa', dir: 'rtl', text: s.a }));
         });
       });
