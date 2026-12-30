@@ -608,6 +608,12 @@
       };
     }
     if (kind === 'stress') {
+      var ov = (G.stressQ || {})[term.id];
+      if (ov) {
+        return { kind: 'stress', q_en: ov.q_en, q_ar: ov.q_ar,
+          options: shuffle(ov.options.map(function (o) { return { text: o.text, label: o.label, ar: '', correct: !!o.correct }; })),
+          explain: ov.explain };
+      }
       var parts = syllableParts(term.syll);
       if (parts.length < 3) return null;
       var seen = {}, sOpts = [];
