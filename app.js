@@ -765,12 +765,15 @@
     function drawSents() {
       listBox.innerHTML = '';
       var groups = {};
-      (t.sents || []).forEach(function (s) { if (sentFilter && s.l !== sentFilter) return; (groups[s.l] = groups[s.l] || []).push(s.x); });
+      (t.sents || []).forEach(function (s) { if (sentFilter && s.l !== sentFilter) return; (groups[s.l] = groups[s.l] || []).push(s); });
       var keys = Object.keys(groups);
       if (!keys.length) listBox.appendChild(el('p', { class: 'count', text: 'مفيش جمل في المستوى ده.' }));
       keys.sort(function (a, b) { return LEVELS.indexOf(a) - LEVELS.indexOf(b); }).forEach(function (lv) {
         listBox.appendChild(el('h4', { style: 'margin:8px 0 2px;color:var(--teal);font-family:Nunito,sans-serif', text: lv }));
-        groups[lv].forEach(function (x) { listBox.appendChild(el('p', { class: 'ex', style: 'margin:0', text: fixText(x) })); });
+        groups[lv].forEach(function (s) {
+          listBox.appendChild(el('p', { class: 'ex', style: 'margin:0', dir: 'ltr', text: fixText(s.x) }));
+          if (s.a) listBox.appendChild(el('p', { class: 'exa', dir: 'rtl', text: s.a }));
+        });
       });
     }
     [''].concat(LEVELS).forEach(function (lv) {
