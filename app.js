@@ -44,6 +44,13 @@
     return String(s == null ? '' : s).replace(LATIN_RUN, function (m) { return '\u2066' + m + '\u2069'; });
   }
   function noteNode(s) { return [document.createTextNode(isoLatin(fixText(s)))]; }
+  function nuanceNode(t) {
+    if (!t || !String(t.nuance || '').trim()) return null;
+    return el('p', { class: 'nuance', dir: 'rtl' }, [
+      el('b', { class: 'nuance-l', text: '⚠ فرق مهم: ' }),
+      document.createTextNode(isoLatin(fixText(t.nuance)))
+    ]);
+  }
   function slugify(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, '-'); }
   function key(t) { return t.t + '/' + slugify(t.en); }
   function termUrl(slug) { return '#/term/' + slugify(slug); }
@@ -311,6 +318,7 @@
         syllableNode(t.syll),
         (t.ipa && t.ipa_display !== false) ? el('div', { class: 'ipa', text: t.ipa }) : null,
         t.note ? el('p', { class: 'note' }, noteNode(t.note)) : null,
+        nuanceNode(t),
         note ? el('p', { class: 'note', text: note }) : null
       ]),
       footer
@@ -862,6 +870,7 @@
       pron.appendChild(syllableNode(t.syll));
       if (t.ipa && t.ipa_display !== false) pron.appendChild(el('div', { class: 'ipa', text: t.ipa }));
       if (t.note) pron.appendChild(el('p', { class: 'note' }, noteNode(t.note)));
+      var nz = nuanceNode(t); if (nz) pron.appendChild(nz);
     }
     wrap.appendChild(pron);
 
